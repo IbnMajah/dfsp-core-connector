@@ -1,0 +1,49 @@
+@startuml name="payee-get-parties"
+
+skinparam defaultFontSize 10
+autonumber
+
+participant "ML Connector" as ML
+participant "Core Connector" as CC
+participant "DFSP API" as SBAPI
+
+ML ->> CC: GET /parties/{idType}/{idValue}
+
+CC ->> CC: Validation Checks, Check idType
+
+alt If Checks fail
+    CC -->> ML: Response 400
+end
+
+CC ->> SBAPI: GET /gam/switch/incoming/nameCheck/001-102104-10-00-01
+
+SBAPI -->> CC: Response
+note right
+{
+    "responseCode": "00",
+    "responseDescription": "Successful",
+    "accountHolderName": "KANYAKO JAMES FRANKLYN",
+    "availableBalance": 280382.08,
+    "phoneNumber": "076-626500",
+    "customerld": "102104"
+}
+end note
+
+CC ->> CC: Response Check
+
+alt If Response is Not Successful
+    CC -->> ML: Response 500
+end
+
+alt If Response.responseCode is [2, 4, 7, 8, 14, 16]
+    CC -->> ML: Response 500
+end
+
+alt If No Party found
+    CC -->> ML: Response 404
+end
+
+CC ->> CC: Prepare Response
+CC -->> ML: Response 200 {}
+
+@enduml

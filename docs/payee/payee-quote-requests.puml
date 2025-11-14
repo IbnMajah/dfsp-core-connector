@@ -1,0 +1,65 @@
+@startuml name="payee-quote-request"
+
+skinparam defaultFontSize 10
+autonumber
+
+participant "ML Connector" as ML
+participant "Core Connector" as CC
+participant "DFSP API" as SBAPI
+
+ML ->> CC: POST /quoterequests/{}
+
+alt if required fields missing
+    CC -->> ML: Response 400 Bad Request
+end
+
+CC ->> CC: Validation Check,\nQuote Validation,\nExpiration Check
+
+alt if Id Type invalid
+    CC -->> ML: Response 400 Bad Request
+end
+
+alt if Currency Not Supported
+    CC -->> ML: Response 500
+end
+
+CC ->> SBAPI: GET /gam/switch/incoming/nameCheck/001-102104-10-00-01
+
+SBAPI -->> CC: Response
+note right
+{
+    "responseCode": "00",
+    "responseDescription": "Successful",
+    "accountHolderName": "KANYAKO JAMES FRANKLYN",
+    "availableBalance": 280382.08,
+    "phoneNumber": "076-626500",
+    "customerld": "102104"
+}
+end note
+
+CC ->> CC: Response Check
+
+alt If Response is Not Successful
+    CC -->> ML: Response 500
+end
+
+alt If Response.responseCode is [2, 4, 7, 8, 14, 16]
+    CC -->> ML: Response 500
+    note right
+    {
+        "statusCode": "string",
+        "message": "string"
+    }
+    end note
+end
+
+
+CC ->> CC: Calculate Charge
+
+note right
+Calculate logic goes here
+end note
+
+CC ->> CC: Prepare Response
+CC -->> ML: Response 200
+@enduml
